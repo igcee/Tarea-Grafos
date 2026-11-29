@@ -587,6 +587,185 @@ public:
         return guardado;
     }
     
+    bool dijkstra(string inicio, string llegada, string archivoSalida) {
+        NodoVertice *verticeInicio = buscarVertice(inicio);
+        NodoVertice *verticeLlegada = buscarVertice(llegada);
+        if (verticeInicio == NULL) {
+            cout << "No existe la ciudad " << inicio << endl;
+            return false;
+        }
+        if (verticeLlegada == NULL) {
+            cout << "No existe la ciudad " << llegada << endl;
+            return false;
+        }
+        ofstream salida(archivoSalida.c_str());
+        if (!salida) {
+            cout << "No se pudo crear " << archivoSalida << endl;
+            return false;
+        }
+
+        int n = cantidad;
+        int i, j;
+        bool *resuelto = new bool[n];
+        int *distanciaTotal = new int[n]; // distancia total desde el inicio (para cuando tya esta resuelto)
+        NodoVertice **ultimaConexion = new NodoVertice*[n];  // osea de quien viene
+        int *pesoUltimaConexion = new int[n];// peso de la carretera ultimaConexion-vertice
+        NodoVertice **resueltosEnOrden = new NodoVertice*[n];  // resueltos, en orden
+        for (i = 0; i < n; i++) {
+            resuelto[i] = false;
+            distanciaTotal[i] = 0;
+            ultimaConexion[i] = NULL;
+            pesoUltimaConexion[i] = 0;
+        }
+        int cantidadResueltos = 1;
+        resueltosEnOrden[0] = verticeInicio;
+        resuelto[verticeInicio->indice] = true;
+
+        salida << "Algoritmo de Dijkstra" << endl;
+        salida << "Punto de partida: " << verticeInicio->codigo << endl;
+        salida << "Punto de llegada: " << verticeLlegada->codigo << endl << endl;
+        salida << "Nodo resuelto | Nodos no resueltos | Distancia minima | Distancia total | Ultima conexion" << endl;
+
+        bool hayCandidata = true;
+        while (!resuelto[verticeLlegada->indice] and hayCandidata) {
+            int resueltosAlInicio = cantidadResueltos; // cuantos resueltos habia al empezar esta vuelta
+
+            // menor costo entre todas las carreteras resuelto -> no resuelto
+            bool encontrada = false;
+            int menorCosto = 0;
+            for (i = 0; i < resueltosAlInicio; i++) {
+                NodoArista *a = resueltosEnOrden[i]->aristas;
+                while (a != NULL) {
+                    if (!resuelto[a->destino->indice]) {
+                        int costoCandidato = distanciaTotal[resueltosEnOrden[i]->indice] + a->peso;
+                        if (!encontrada or costoCandidato < menorCosto) {
+                            menorCosto = costoCandidato;
+                            encontrada = true;
+                        }
+                    }
+                    a = a->siguiente;
+                }
+            }
+
+            if (!encontrada) {
+                hayCandidata = false; // ya no se puede llegar a mas ciudades
+            } else {
+                // columnas "Nodo resuelto" y "Nodos no resueltos"
+                bool primerResuelto = true;
+                for (i = 0; i < resueltosAlInicio; i++) {
+                    if (tieneNoResuelto(resueltosEnOrden[i], resuelto)) {
+                        if (!primerResuelto)
+                            salida << ", ";
+                        salida << resueltosEnOrden[i]->codigo;
+                        primerResuelto = false;
+                    }
+                }
+                salida << " | ";
+                bool primerCandidato = true;
+                for (i = 0; i < resueltosAlInicio; i++) {
+                    NodoArista *a = resueltosEnOrden[i]->aristas;
+                    while (a != NULL) {
+                        if (!resuelto[a->destino->indice]) {
+                            if (!primerCandidato)
+                                salida << ", ";
+                            int distanciaDelResuelto = distanciaTotal[resueltosEnOrden[i]->indice];
+                            salida << a->destino->codigo << "(" << a->peso;
+                            if (distanciaDelResuelto > 0)
+                                salida << "+" << distanciaDelResuelto << "=" << (distanciaDelResuelto + a->peso);
+                            salida << ")";
+                            primerCandidato = false;
+                        }
+                        a = a->siguiente;
+                    }
+                }
+                salida << " | ";
+
+                //resuelven los vertices baratos
+                for (i = 0; i < resueltosAlInicio; i++) {
+                    NodoArista *a = resueltosEnOrden[i]->aristas;
+                    while (a != NULL) {
+                        NodoVertice *vecino = a->destino;
+                        if (!resuelto[vecino->indice] and distanciaTotal[resueltosEnOrden[i]->indice] + a->peso == menorCosto) {
+                            resuelto[vecino->indice] = true;
+                            distanciaTotal[vecino->indice] = menorCosto;
+                            ultimaConexion[vecino->indice] = resueltosEnOrden[i];
+                            pesoUltimaConexion[vecino->indice] = a->peso;
+                            resueltosEnOrden[cantidadResueltos] = vecino;
+                            cantidadResueltos++;
+                        }
+                        a = a->siguiente;
+                    }
+                }
+
+                // columnas "Distancia minima", "Distancia total" y "Ultima conexion" (de los que se resolvieron en esta vuelta, los otros no)
+                for (j = resueltosAlInicio; j < cantidadResueltos; j++) {
+                    if (j > resueltosAlInicio)
+                        salida << ", ";
+                    salida << pesoUltimaConexion[resueltosEnOrden[j]->indice];
+                }
+                salida << " | " << menorCosto << " | ";
+                for (j = resueltosAlInicio; j < cantidadResueltos; j++) {
+                    if (j > resueltosAlInicio)
+                        salida << ", ";
+                    salida << ultimaConexion[resueltosEnOrden[j]->indice]->codigo << "-" << resueltosEnOrden[j]->codigo;
+                }
+                salida << endl;
+            }
+        }
+
+        // ruta se hace de llegada a partida con la "ultima conexion"
+        bool hayRuta = resuelto[verticeLlegada->indice];
+        int largoRuta = 0;
+        NodoVertice **ruta = new NodoVertice*[n];
+        if (hayRuta) {
+            NodoVertice *actual = verticeLlegada;
+            while (actual != NULL) {
+                ruta[largoRuta] = actual;
+                largoRuta++;
+                actual = ultimaConexion[actual->indice];
+            }
+            salida << endl << "Ruta " << verticeInicio->codigo << "-" << verticeLlegada->codigo << ": ";
+            for (i = 0; i < largoRuta; i++) {
+                if (i > 0)
+                    salida << "-";
+                salida << ruta[i]->codigo;
+            }
+            salida << endl << "Ordenada: ";
+            for (i = largoRuta - 1; i >= 0; i--) {
+                salida << ruta[i]->codigo;
+                if (i > 0)
+                    salida << "-";
+            }
+            salida << endl << "Costo: ";
+            if (largoRuta == 1) {
+                salida << "0";
+            } else {
+                for (i = largoRuta - 2; i >= 0; i--) {
+                    salida << pesoUltimaConexion[ruta[i]->indice];
+                    if (i > 0)
+                        salida << "+";
+                }
+            }
+            salida << " = " << distanciaTotal[verticeLlegada->indice] << endl;
+        } else {
+            salida << endl << "No hay ruta de " << verticeInicio->codigo << " a " << verticeLlegada->codigo << " (no estan conectadas)." << endl;
+        }
+        salida.close();
+
+        if (hayRuta) {
+            cout << "Dijkstra guardado en " << archivoSalida << ". Ruta: ";
+            for (i = largoRuta - 1; i >= 0; i--) {
+                cout << ruta[i]->codigo;
+                if (i > 0)
+                    cout << "-";
+            }
+            cout << ", costo " << distanciaTotal[verticeLlegada->indice] << endl;
+        } else {
+            cout << "No hay ruta de " << verticeInicio->codigo << " a " << verticeLlegada->codigo << ". Tabla guardada en " << archivoSalida << endl;
+        }
+
+        return true;
+    }
     
 
     void imprimir() {
@@ -690,12 +869,12 @@ int main() {
             g1.kruskal("AEM_Kruskal.txt");
             break;
         case 4:
-        	cout << "camaron dormido que fue llevado por la corriente" << endl;
-            //cout << "Punto de partida: ";
-            //cin >> inicio;
-            //cout << "Punto de llegada: ";
-           // cin >> fin;
-            // g1.dijkstra(inicio, fin);
+        	//cout << "camaron dormido que fue llevado por la corriente" << endl;
+            cout << "Punto de partida: ";
+            cin >> inicio;
+            cout << "Punto de llegada: ";
+            cin >> fin;
+            g1.dijkstra(inicio, fin, "Dijkstra.txt");
             break;
         case 5:
             cout << "Punto de partida: ";
