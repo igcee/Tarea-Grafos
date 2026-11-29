@@ -30,6 +30,7 @@ class NodoVertice {
 private:
     string codigo;
     string nombre;
+    int indice; // pos de vertice
     NodoArista *aristas;// primero de la lista de ady
     NodoVertice *siguiente; // siguiente vertice del grafo
     //para puntos de articulacion
@@ -40,10 +41,11 @@ private:
     int hijos;
     friend class Grafo;
 public:
-    NodoVertice(string c, string n) {
+    NodoVertice(string c, string n, int i) {
     	// vertice tiene codigo (A,B,C,D) y nombre (vetTibas, vetCartago, vetLimon, vetTurribalba)
         codigo = c;
         nombre = n;
+        indice = i;
         aristas = NULL;
         siguiente = NULL;
         visitado = false;
@@ -56,8 +58,9 @@ public:
     bool existeArista(NodoVertice *d) {
         NodoArista *aux = aristas;
         while (aux != NULL) {
-            if (aux->destino == d)
-                return true;
+            if (aux->destino == d){
+            	return true;
+			}
             aux = aux->siguiente;
         }
         return false;
@@ -69,10 +72,12 @@ public:
         NodoArista *nuevo = new NodoArista(d, p);
         if (aristas == NULL) {
             aristas = nuevo;
-        } else {
+        } 
+		else {
             NodoArista *aux = aristas;
-            while (aux->siguiente != NULL)
-                aux = aux->siguiente;
+            while (aux->siguiente != NULL){
+            	aux = aux->siguiente;
+			}
             aux->siguiente = nuevo;
         }
     }
@@ -82,29 +87,49 @@ public:
 class Grafo {
 private:
     NodoVertice *primero;
+    int cantidad;
     
     NodoVertice *buscarVertice(string codigo) {
         NodoVertice *aux = primero;
         while (aux != NULL) {
-            if (aux->codigo == codigo)
-                return aux;
+            if (aux->codigo == codigo){
+            	return aux;
+			}
+
             aux = aux->siguiente;
         }
         return NULL;
     }
 
+	// para djistra
+    bool tieneNoResuelto(NodoVertice *u, bool *resuelto) {
+        NodoArista *a = u->aristas;
+        while (a != NULL) {
+            if (!resuelto[a->destino->indice]){
+            	return true;
+			}
+
+            a = a->siguiente;
+        }
+        return false;
+    }
+
     bool insertarVertice(string codigo, string nombre) {
         if (buscarVertice(codigo) != NULL)
             return false; // si ese cod ya existe (IGUAL en teoria no deberia de pasar pero bueno)
-        NodoVertice *nuevo = new NodoVertice(codigo, nombre);
+        NodoVertice *nuevo = new NodoVertice(codigo, nombre, cantidad);
         if (primero == NULL) {
             primero = nuevo;
-        } else {
+        } 
+		else {
             NodoVertice *aux = primero;
-            while (aux->siguiente != NULL)
-                aux = aux->siguiente;
+            while (aux->siguiente != NULL){
+                    aux = aux->siguiente;
+			}
+
             aux->siguiente = nuevo;
         }
+        cantidad++;
         return true;
     }
 
@@ -112,10 +137,15 @@ private:
     bool insertarCarretera(string origen, string destino, int peso) {
         NodoVertice *vo = buscarVertice(origen);
         NodoVertice *vd = buscarVertice(destino);
-        if (vo == NULL or vd == NULL or vo == vd)
-            return false;
-        if (vo->existeArista(vd))
-            return false;// carretera repetida
+        if (vo == NULL or vd == NULL or vo == vd){
+        	return false;
+		}
+		
+
+        if (vo->existeArista(vd)){
+        	return false;// carretera repetida
+		}
+
         vo->insertarArista(vd, peso);
         vd->insertarArista(vo, peso);
         return true;
@@ -134,8 +164,7 @@ private:
     }
 
     //profundidad recursiva
-    void profundidadArticulacion(NodoVertice *v, int &contador, string &preorden,
-                                 string &arbol, string &retroceso) {
+    void profundidadArticulacion(NodoVertice *v, int &contador, string &preorden, string &arbol, string &retroceso) {
         v->visitado = true;
         contador++;
         v->num = contador;
@@ -151,12 +180,17 @@ private:
                 v->hijos++;
                 arbol += "  " + v->codigo + " - " + w->codigo + "\n";
                 profundidadArticulacion(w, contador, preorden, arbol, retroceso);
-                if (w->bajo < v->bajo)
-                    v->bajo = w->bajo;
-            } else if (w != v->padre and w->num < v->num) {
+                if (w->bajo < v->bajo){
+                	v->bajo = w->bajo;
+				}
+
+            } 
+			else if (w != v->padre and w->num < v->num) {
                 retroceso += "  " + v->codigo + " - " + w->codigo + "\n";
-                if (w->num < v->bajo)
+                if (w->num < v->bajo){
                     v->bajo = w->num;
+				}
+
             }
             a = a->siguiente;
         }
@@ -165,6 +199,7 @@ private:
 public:
     Grafo() { 
 		primero = NULL; 
+		cantidad = 0;
 	}
 
     // A;VetTibas
@@ -175,17 +210,21 @@ public:
             return false;
         }
         string codigo, nombre;
+        archivo >> ws; // quita basura
         getline(archivo, codigo, ';');
         while (archivo.good()) {
             getline(archivo, nombre);
-            if (!insertarVertice(codigo, nombre))
-                cout << "Ciudad repetida, se ignora: " << codigo << endl;
+            if (!insertarVertice(codigo, nombre)){
+                cout << "Ciudad repetida, se ignora: " << codigo << endl;	
+			}
+            archivo >> ws;
             getline(archivo, codigo, ';');
         }
         archivo.close();
         return true;
     }
 
+    
     bool cargarCarreteras(string nombreArchivo) {
         ifstream archivo(nombreArchivo.c_str());
         if (!archivo) {
@@ -194,13 +233,25 @@ public:
         }
         string origen, destino;
         int peso;
+        char c = ' ';
+        archivo >> ws; // quita basura
         getline(archivo, origen, ';');
         while (archivo.good()) { // lo q hace .good() es q en el while, lee codigo hasta punto y coma del getline, y cuando se termina (osea ya no hay nada para leer) good() manda false
             peso = 1;
-            getline(archivo, destino, ';');
-            archivo >> peso;
-            if (!insertarCarretera(origen, destino, peso))
-                cout << "Carretera invalida o repetida, se ignora: " << origen << "-" << destino << endl;
+            destino = "";
+            // el destino se lee letra x letra: termina en ';' (si trae peso) o en fin de linea (si no)
+            archivo.get(c);
+            while (archivo.good() and c != ';' and c != '\n') { // fin linea en el csv o salto
+                destino = destino + c;
+                archivo.get(c);
+            }
+            if (c == ';')
+                archivo >> peso;
+            if (!insertarCarretera(origen, destino, peso)){
+            	cout << "Carretera invalida o repetida, se ignora: " << origen << "-" << destino << endl;	
+			}
+
+            archivo >> ws;
             getline(archivo, origen, ';');
         }
         archivo.close();
@@ -232,10 +283,14 @@ public:
         archivo << "Vertice\tNum\tBajo" << endl;
         NodoVertice *v = primero;
         while (v != NULL) {
-            if (v->visitado)
-                archivo << v->codigo << "\t" << v->num << "\t" << v->bajo << endl;
-            else
-                archivo << v->codigo << "\t-\t-\t(no alcanzable desde " << inicio << ")" << endl;
+            if (v->visitado){
+               archivo << v->codigo << "\t" << v->num << "\t" << v->bajo << endl;
+			}
+
+            else{
+                archivo << v->codigo << "\t-\t-\t(no alcanzable desde " << inicio << ")" << endl;        	
+			}
+
             v = v->siguiente;
         }
 
@@ -283,6 +338,256 @@ public:
         cout << "Puntos de articulacion: " << (puntos == "" ? "ninguno" : puntos) << endl;
         cout << "Detalle guardado en PuntosArticulacion.txt" << endl;
     }
+    
+    bool prim(string inicio, string archivoSalida) {
+        NodoVertice *v0 = buscarVertice(inicio);
+        if (v0 == NULL) {
+            cout << "No existe la ciudad " << inicio << endl;
+            return false;
+        }
+        int n = cantidad;
+        bool *enW = new bool[n]; //saber si indice ya esta en W
+        NodoVertice **orden = new NodoVertice*[n]; // W en el orden en que van entrando
+        NodoVertice **desde = new NodoVertice*[n];  // desde[i] = vertice desde el que se llego a orden[i]
+        int *pesos = new int[n]; // pesos[i] = peso de la arista desde[i]-orden[i]
+        int i;
+        for (i = 0; i < n; i++){
+            enW[i] = false;        	
+		}
+
+
+        int tam = 1; // cuantos hay en W
+        orden[0] = v0;
+        desde[0] = NULL;
+        pesos[0] = 0;
+        enW[v0->indice] = true;
+        int costo = 0;
+        bool hayCandidata = true;
+
+        while (hayCandidata and tam < n) {
+            NodoVertice *mejorOrigen = NULL;
+            NodoArista *mejor = NULL;
+            for (i = 0; i < tam; i++) {
+                NodoArista *a = orden[i]->aristas;
+                while (a != NULL) {
+                    if (!enW[a->destino->indice]) {
+                        if (mejor == NULL or a->peso < mejor->peso) {
+                            mejor = a;
+                            mejorOrigen = orden[i];
+                        }
+                    }
+                    a = a->siguiente;
+                }
+            }
+            if (mejor == NULL) {
+                hayCandidata = false; // ninguna arista sale de W
+            } 
+            
+			else {
+                orden[tam] = mejor->destino;
+                desde[tam] = mejorOrigen;
+                pesos[tam] = mejor->peso;
+                enW[mejor->destino->indice] = true;
+                costo = costo + mejor->peso;
+                tam++;
+            }
+        }
+
+        bool guardado = true;
+        ofstream salida(archivoSalida.c_str());
+        if (!salida) {
+            cout << "No se pudo crear " << archivoSalida << endl;
+            guardado = false;
+        } 
+		else {
+            salida << "Arbol de Expansion Minima - Prim" << endl;
+            salida << "Punto de partida: " << v0->codigo << endl << endl;
+            salida << "W (orden de visita): ";
+            for (i = 0; i < tam; i++) {
+                if (i > 0){
+                	salida << ", ";
+				}
+                salida << orden[i]->codigo;
+            }
+            
+            salida << endl << endl << "Aristas del AEM:" << endl;
+            for (i = 1; i < tam; i++)
+                salida << desde[i]->codigo << "-" << orden[i]->codigo << " (" << pesos[i] << ")" << endl;
+            salida << endl << "Costo: ";
+            if (tam == 1) {
+                salida << "0";
+            } 
+			else {
+                for (i = 1; i < tam; i++) {
+                    if (i > 1){
+                    	salida << "+";
+					}
+                    salida << pesos[i];
+                }
+            }
+            salida << " = " << costo << endl;
+            if (tam < n) {
+                salida << endl << "AVISO: el grafo no es conexo. Solo se alcanzaron "<< tam << " de " << n << " ciudades desde " << v0->codigo << "." << endl;
+            }
+            salida.close();
+        }
+
+        if (guardado) {
+            cout << "AEM guardado en " << archivoSalida << ". Costo: " << costo << endl;
+            if (tam < n){
+            	cout << "TEST AVISO: el grafo no es conexo (" << tam << " de " << n << " ciudades)." << endl;
+			}
+                
+        }
+        return guardado;
+    }
+
+    
+    bool kruskal(string archivoSalida) {
+        int n = cantidad;
+        if (n == 0) {
+            cout << "El grafo esta vacio" << endl;
+            return false;
+        }
+        int i, j;
+
+
+        // contar aristas SIN REPETIR (pq las carreteras estaban guardadas en ambos lados desde antes)
+        int m = 0;
+        NodoVertice *v = primero;
+        while (v != NULL) {
+            NodoArista *a = v->aristas;
+            while (a != NULL) {
+                if (v->indice < a->destino->indice)
+                    m++;
+                a = a->siguiente;
+            }
+            v = v->siguiente;
+        }
+
+        // guardar en arreglo
+        NodoVertice **ori = new NodoVertice*[m];
+        NodoVertice **des = new NodoVertice*[m];
+        int *pes = new int[m];
+        int k = 0;
+        v = primero;
+        while (v != NULL) {
+            NodoArista *a = v->aristas;
+            while (a != NULL) {
+                if (v->indice < a->destino->indice) {
+                    ori[k] = v;
+                    des[k] = a->destino;
+                    pes[k] = a->peso;
+                    k++;
+                }
+                a = a->siguiente;
+            }
+            v = v->siguiente;
+        }
+
+        // \ordenar de menor a mayor. mueve pos
+        int *orden = new int[m];
+        for (i = 0; i < m; i++)
+            orden[i] = i;
+        for (i = 1; i < m; i++) {
+            int actual = orden[i];
+            j = i - 1;
+            while (j >= 0 and pes[orden[j]] > pes[actual]) {
+                orden[j + 1] = orden[j];
+                j--;
+            }
+            orden[j + 1] = actual;
+        }
+
+        // recorrer en ordenen todos los arreglos q hay
+        int *comp = new int[n];
+        for (i = 0; i < n; i++)
+            comp[i] = i;
+        bool *acepta = new bool[m]; // acepta[i] = la arista orden[i] entro al AEM
+        int aceptadas = 0;
+        int costo = 0;
+        for (i = 0; i < m; i++) {
+            int e = orden[i];
+            int c1 = comp[ori[e]->indice];
+            int c2 = comp[des[e]->indice];
+            if (c1 != c2) {
+                acepta[i] = true;
+                aceptadas++;
+                costo = costo + pes[e];
+                for (j = 0; j < n; j++) {
+                    if (comp[j] == c2)
+                        comp[j] = c1;
+                }
+            } 
+			else {
+                acepta[i] = false; // esto es para ciclo
+            }
+        }
+
+        // chunches archivo salida
+        bool guardado = true;
+        ofstream salida(archivoSalida.c_str());
+        if (!salida) {
+            cout << "No se pudo crear " << archivoSalida << endl;
+            guardado = false;
+        } 
+		else {
+            salida << "Arbol de Expansion Minima - Kruskal" << endl << endl;
+            salida << "Aristas ordenadas de menor a mayor:" << endl;
+            for (i = 0; i < m; i++) {
+                int e = orden[i];
+                salida << ori[e]->codigo << "-" << des[e]->codigo << " (" << pes[e] << ")  ";
+                if (acepta[i]){
+                	salida << "acepta" << endl;
+				}
+                    
+                else{
+                    salida << "hay ciclo :/" << endl;               	
+				}
+
+            }
+            salida << endl << "Aristas del AEM:" << endl;
+            for (i = 0; i < m; i++) {
+                if (acepta[i]) {
+                    int e = orden[i];
+                    salida << ori[e]->codigo << "-" << des[e]->codigo << " (" << pes[e] << ")" << endl;
+                }
+            }
+            salida << endl << "Costo: ";
+            if (aceptadas == 0) {
+                salida << "0";
+            } 
+			else {
+                bool primera = true;
+                for (i = 0; i < m; i++) {
+                    if (acepta[i]) {
+                        if (!primera){
+                            salida << "+";
+						}
+
+                        salida << pes[orden[i]];
+                        primera = false;
+                    }
+                }
+            }
+            salida << " = " << costo << endl;
+            if (aceptadas < n - 1) {
+                salida << endl << "AVISO: el grafo no es conexo. Quedaron " << (n - aceptadas) << " componentes" << endl;
+            }
+            salida.close();
+        }
+
+        if (guardado) {
+            cout << "AEM guardado en " << archivoSalida << ". Costo: " << costo << endl;
+            if (aceptadas < n - 1)
+                cout << "AVISO: el grafo no es conexo (" << (n - aceptadas) << " componentes)." << endl; // creo q no hay caso donde esto salga igual??
+        }
+
+
+        return guardado;
+    }
+    
+    
 
     void imprimir() {
         NodoVertice *v = primero;
@@ -299,7 +604,20 @@ public:
     }
 };
 
+
+
+
+
+
+
+
+
+
+
+
 int main() {
+	
+	/*
     Grafo g1;
     cout << "--- Grafo 1 ---" << endl;
     if (g1.cargarCiudades("Ciudades1.csv") and g1.cargarCarreteras("Carreteras1.csv"))
@@ -317,14 +635,14 @@ int main() {
     g2.puntosArticulacion(inicio);
     //---
     
+    */
     
     
     
     
     
     
-    
-        /*
+        
     // ===================== MENU =====================
     //Grafo 1 (Ciudades1/Carreteras1): Prim, Kruskal, Dijkstra, Anchura, Profundidad
     //Grafo 2 (Ciudades2/Carreteras2): Puntos de articulacion
@@ -366,16 +684,17 @@ int main() {
         case 2:
             cout << "Punto de partida: ";
             cin >> inicio;
-            // g1.prim(inicio);
+            g1.prim(inicio, "AEM_Prim.txt");
             break;
         case 3:
-            // g1.kruskal();
+            g1.kruskal("AEM_Kruskal.txt");
             break;
         case 4:
-            cout << "Punto de partida: ";
-            cin >> inicio;
-            cout << "Punto de llegada: ";
-            cin >> fin;
+        	cout << "camaron dormido que fue llevado por la corriente" << endl;
+            //cout << "Punto de partida: ";
+            //cin >> inicio;
+            //cout << "Punto de llegada: ";
+           // cin >> fin;
             // g1.dijkstra(inicio, fin);
             break;
         case 5:
@@ -400,7 +719,7 @@ int main() {
             cout << "Opcion invalida" << endl;
         }
     }
-    */
+    
     
     return 0;
 }
