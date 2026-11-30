@@ -83,6 +83,75 @@ public:
     }
 };
 
+
+//COLA PARA ANCHURA
+class NodoCola {
+private:
+    NodoVertice *vertice;
+    string codigo;
+    NodoCola *siguiente;
+    friend class Cola;
+public:
+    NodoCola(NodoVertice *v, string c) {
+        vertice = v;
+        codigo = c;
+        siguiente = NULL;
+    }
+};
+
+//FIFO
+class Cola {
+private:
+    NodoCola *frente;
+    NodoCola *final;
+public:
+    Cola() {
+        frente = NULL;
+        final = NULL;
+    }
+
+    bool vacia() {
+        return frente == NULL;
+    }
+
+    void encolar(NodoVertice *v, string codigo) {
+        NodoCola *nuevo = new NodoCola(v, codigo);
+        if (vacia()) {
+            frente = nuevo;
+        } else {
+            final->siguiente = nuevo;
+        }
+        final = nuevo;
+    }
+
+    NodoVertice *desencolar() {
+        if (vacia())
+            return NULL;
+        NodoCola *aux = frente;
+        NodoVertice *v = aux->vertice;
+        frente = frente->siguiente;
+        if (frente == NULL)
+            final = NULL;
+        delete aux;
+        return v;
+    }
+
+    //devuelve la cola como texto, del frente al final
+    string mostrar() {
+        if (vacia())
+            return "(vacia)";
+        string texto = "";
+        NodoCola *aux = frente;
+        while (aux != NULL) {
+            texto += aux->codigo + " ";
+            aux = aux->siguiente;
+        }
+        return texto;
+    }
+};
+
+
+
 // lista de vertices, cada uno con lista de ady
 class Grafo {
 private:
@@ -767,6 +836,65 @@ public:
         return true;
     }
     
+    //recorrido en anchura - genera el archivo Anchura.txt
+    void anchura(string inicio) {
+        NodoVertice *v0 = buscarVertice(inicio);
+        if (v0 == NULL) {
+            cout << "El vertice " << inicio << " no existe" << endl;
+            return;
+        }
+        reiniciarVisitas();
+        Cola cola;
+        string ingreso = "", salida = "";
+        int paso = 1;
+
+        ofstream archivo("Anchura.txt");
+        archivo << "RECORRIDO EN ANCHURA - Punto de partida: " << inicio << endl << endl;
+        archivo << "Paso\tAccion\t\tCola (frente -> final)" << endl;
+
+        //el inicio entra primero a la cola
+        v0->visitado = true;
+        cola.encolar(v0, v0->codigo);
+        ingreso += v0->codigo + " ";
+        archivo << paso++ << "\tIngresa " << v0->codigo << "\t" << cola.mostrar() << endl;
+
+        while (!cola.vacia()) {
+            //sale el del frente
+            NodoVertice *v = cola.desencolar();
+            salida += v->codigo + " ";
+            archivo << paso++ << "\tSale " << v->codigo << "\t\t" << cola.mostrar() << endl;
+
+            //entran sus vecinos que no se han visitado
+            NodoArista *a = v->aristas;
+            while (a != NULL) {
+                NodoVertice *w = a->destino;
+                if (!w->visitado) {
+                    w->visitado = true;
+                    cola.encolar(w, w->codigo);
+                    ingreso += w->codigo + " ";
+                    archivo << paso++ << "\tIngresa " << w->codigo << "\t" << cola.mostrar() << endl;
+                }
+                a = a->siguiente;
+            }
+        }
+
+        archivo << endl << "Orden de ingreso: " << ingreso << endl;
+        archivo << "Orden de salida:  " << salida << endl;
+
+        string noVisitados = "";
+        NodoVertice *v = primero;
+        while (v != NULL) {
+            if (!v->visitado)
+                noVisitados += v->codigo + " ";
+            v = v->siguiente;
+        }
+        if (noVisitados != "")
+            archivo << endl << "No alcanzables desde " << inicio << ": " << noVisitados << endl;
+        archivo.close();
+
+        cout << "Orden de salida (anchura): " << salida << endl;
+        cout << "Detalle guardado en Anchura.txt" << endl;
+    }
 
     void imprimir() {
         NodoVertice *v = primero;
@@ -884,7 +1012,7 @@ int main() {
         case 6:
             cout << "Punto de partida: ";
             cin >> inicio;
-            // g1.anchura(inicio);
+            g1.anchura(inicio);
             break;
         case 7:
             cout << "Punto de partida: ";
