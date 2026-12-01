@@ -151,6 +151,70 @@ public:
 };
 
 
+//PILA PARA PROFUNDIDAD
+class NodoPila {
+private:
+    NodoVertice *vertice;
+    string codigo;
+    NodoPila *siguiente;
+    friend class Pila;
+public:
+    NodoPila(NodoVertice *v, string c) {
+        vertice = v;
+        codigo = c;
+        siguiente = NULL;
+    }
+};
+
+//LIFO
+class Pila {
+private:
+    NodoPila *tope;
+public:
+    Pila() {
+        tope = NULL;
+    }
+
+    bool vacia() {
+        return tope == NULL;
+    }
+
+    void apilar(NodoVertice *v, string codigo) {
+        NodoPila *nuevo = new NodoPila(v, codigo);
+        nuevo->siguiente = tope;
+        tope = nuevo;
+    }
+
+    NodoVertice *desapilar() {
+        if (vacia())
+            return NULL;
+        NodoPila *aux = tope;
+        NodoVertice *v = aux->vertice;
+        tope = tope->siguiente;
+        delete aux;
+        return v;
+    }
+
+    //ver quien esta en el tope sin sacarlo
+    NodoVertice *verTope() {
+        if (vacia())
+            return NULL;
+        return tope->vertice;
+    }
+
+    //devuelve la pila como texto
+    string mostrar() {
+        if (vacia())
+            return "(vacia)";
+        string texto = "";
+        NodoPila *aux = tope;
+        while (aux != NULL) {
+            texto = aux->codigo + " " + texto;
+            aux = aux->siguiente;
+        }
+        return texto;
+    }
+};
 
 // lista de vertices, cada uno con lista de ady
 class Grafo {
@@ -895,6 +959,71 @@ public:
         cout << "Orden de salida (anchura): " << salida << endl;
         cout << "Detalle guardado en Anchura.txt" << endl;
     }
+    
+    //recorrido en profundidad - genera el archivo Profundidad.txt
+    void profundidad(string inicio) {
+        NodoVertice *v0 = buscarVertice(inicio);
+        if (v0 == NULL) {
+            cout << "El vertice " << inicio << " no existe" << endl;
+            return;
+        }
+        reiniciarVisitas();
+        Pila pila;
+        string ingreso = "", salida = "";
+        int paso = 1;
+
+        ofstream archivo("Profundidad.txt");
+        archivo << "RECORRIDO EN PROFUNDIDAD - Punto de partida: " << inicio << endl << endl;
+        archivo << "Paso\tAccion\t\tPila (base -> tope)" << endl;
+
+        v0->visitado = true;
+        pila.apilar(v0, v0->codigo);
+        ingreso += v0->codigo + " ";
+        archivo << paso++ << "\tIngresa " << v0->codigo << "\t" << pila.mostrar() << endl;
+
+        while (!pila.vacia()) {
+            NodoVertice *v = pila.verTope();
+
+            NodoVertice *siguienteVertice = NULL;
+            NodoArista *a = v->aristas;
+            while (a != NULL and siguienteVertice == NULL) {
+                if (!a->destino->visitado)
+                    siguienteVertice = a->destino;
+                a = a->siguiente;
+            }
+
+            if (siguienteVertice != NULL) {
+                // hay a donde avanzar, ese vecino entra a la pila
+                siguienteVertice->visitado = true;
+                pila.apilar(siguienteVertice, siguienteVertice->codigo);
+                ingreso += siguienteVertice->codigo + " ";
+                archivo << paso++ << "\tIngresa " << siguienteVertice->codigo << "\t" << pila.mostrar() << endl;
+            } else {
+                // ya no tiene vecinos sin visitar, sale de la pila
+                pila.desapilar();
+                salida += v->codigo + " ";
+                archivo << paso++ << "\tSale " << v->codigo << "\t\t" << pila.mostrar() << endl;
+            }
+        }
+
+        archivo << endl << "Orden de ingreso: " << ingreso << endl;
+        archivo << "Orden de salida:  " << salida << endl;
+
+        string noVisitados = "";
+        NodoVertice *v = primero;
+        while (v != NULL) {
+            if (!v->visitado)
+                noVisitados += v->codigo + " ";
+            v = v->siguiente;
+        }
+        if (noVisitados != "")
+            archivo << endl << "No alcanzables desde " << inicio << ": " << noVisitados << endl;
+        archivo.close();
+
+        cout << "Orden de ingreso (profundidad): " << ingreso << endl;
+        cout << "Orden de salida (profundidad):  " << salida << endl;
+        cout << "Detalle guardado en Profundidad.txt" << endl;
+    }
 
     void imprimir() {
         NodoVertice *v = primero;
@@ -1017,7 +1146,7 @@ int main() {
         case 7:
             cout << "Punto de partida: ";
             cin >> inicio;
-            // g1.profundidad(inicio);
+            g1.profundidad(inicio);
             break;
         case 0:
             cout << "Saliendo..." << endl;
